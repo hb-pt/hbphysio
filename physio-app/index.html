@@ -1,0 +1,739 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>פיזיותרפיה ביתית</title>
+
+  <!-- PWA -->
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#1a2f6b" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="פיזיו HB" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+
+  <!-- Firebase -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js"></script>
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Heebo', sans-serif; background: #f0f4ff; min-height: 100vh; direction: rtl; }
+    button { font-family: 'Heebo', sans-serif; cursor: pointer; }
+    input, textarea, select { font-family: 'Heebo', sans-serif; }
+
+    /* ── layout ── */
+    .header { background: linear-gradient(135deg, #1a2f6b 0%, #4f7cff 100%); padding: 16px 20px; box-shadow: 0 4px 20px rgba(79,124,255,.3); position: sticky; top: 0; z-index: 100; }
+    .header-inner { max-width: 900px; margin: 0 auto; display: flex; justify-content: space-between; align-items: center; }
+    .logo { color: white; font-size: 20px; font-weight: 800; }
+    .tagline { color: rgba(255,255,255,.7); font-size: 12px; margin-top: 2px; }
+    .header-btns { display: flex; gap: 8px; align-items: center; }
+
+    .btn-add { background:#fff; color:#4f7cff; border:none; border-radius:12px; padding:9px 18px; font-weight:700; font-size:14px; box-shadow:0 4px 14px rgba(0,0,0,.15); transition:all .18s; }
+    .btn-add:hover { background:#f0f4ff; transform:translateY(-1px); }
+    .btn-paste { background:rgba(255,255,255,.15); color:white; border:2px solid rgba(255,255,255,.5); border-radius:12px; padding:9px 14px; font-weight:600; font-size:13px; transition:all .18s; }
+    .btn-paste:hover { background:rgba(255,255,255,.28); }
+
+    .main { max-width: 900px; margin: 0 auto; padding: 0 16px; }
+
+    /* ── sync status ── */
+    .sync-bar { display:flex; align-items:center; gap:6px; padding: 8px 0 0; font-size:12px; color:#888; }
+    .sync-dot { width:8px; height:8px; border-radius:50%; background:#ccc; }
+    .sync-dot.live { background:#4caf7d; animation: pulse 2s infinite; }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+
+    /* ── notifications ── */
+    .notif-bar { display:flex; flex-direction:column; gap:6px; margin-top:12px; }
+    .notif-item { background:#fffbe6; border:1.5px solid #f5d97a; border-radius:10px; padding:8px 14px; display:flex; align-items:center; gap:8px; }
+    .notif-msg { flex:1; font-size:13px; font-weight:600; color:#7a5900; }
+    .notif-time { font-size:11px; color:#bbb; }
+    .notif-x { background:none; border:none; color:#ccc; font-size:13px; padding:0 4px; }
+
+    /* ── stats ── */
+    .stats { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin-top:14px; }
+    .stat-card { background:white; border-radius:14px; padding:12px 8px; text-align:center; border:2px solid transparent; box-shadow:0 2px 10px rgba(0,0,0,.06); }
+    .stat-num { font-size:26px; font-weight:800; line-height:1; }
+    .stat-label { font-size:11px; color:#888; margin-top:4px; font-weight:500; }
+
+    /* ── tabs ── */
+    .tab-row { display:flex; gap:4px; margin-top:14px; }
+    .tab-btn { padding:9px 20px; border-radius:12px 12px 0 0; border:none; background:#e0e8ff; color:#4f7cff; font-weight:600; font-size:13px; transition:all .15s; display:flex; align-items:center; gap:6px; }
+    .tab-btn.active { background:#4f7cff; color:white; }
+    .tab-badge { background:#4f7cff; color:white; border-radius:10px; padding:1px 7px; font-size:11px; font-weight:700; }
+    .tab-btn.active .tab-badge { background:rgba(255,255,255,.3); }
+
+    /* ── filters ── */
+    .filters { display:flex; gap:8px; flex-wrap:wrap; margin-top:8px; padding-bottom:4px; }
+    .filter-btn { padding:6px 14px; border-radius:20px; border:2px solid #dde3f4; background:white; color:#667; font-size:13px; font-weight:500; transition:all .15s; }
+    .filter-btn:hover { border-color:#4f7cff; color:#4f7cff; }
+    .filter-btn.active { background:#4f7cff; color:white; border-color:#4f7cff; }
+
+    /* ── cards ── */
+    .list { display:flex; flex-direction:column; gap:10px; margin-top:10px; padding-bottom:40px; }
+    .card { background:white; border-radius:16px; padding:14px 18px; box-shadow:0 2px 12px rgba(0,0,0,.06); border-right:4px solid #4caf7d; transition:box-shadow .2s, transform .2s; }
+    .card:hover { box-shadow:0 8px 30px rgba(0,0,0,.1); transform:translateY(-1px); }
+    .failed-banner { background:#ffe4e4; border:1.5px solid #f5a0a0; border-radius:10px; padding:7px 12px; font-size:13px; font-weight:700; color:#c0392b; margin-bottom:10px; }
+    .card-top { display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:8px; }
+    .card-meta { display:flex; flex-direction:column; gap:3px; }
+    .card-date { font-size:13px; color:#555; font-weight:500; }
+    .age-badge { font-size:11px; font-weight:700; padding:2px 8px; border-radius:8px; border:1.5px solid; display:inline-block; background:rgba(255,255,255,.7); width:fit-content; }
+    .cb-badge { font-size:11px; color:#7c5fb5; background:#f3eeff; padding:2px 8px; border-radius:8px; display:inline-block; font-weight:600; width:fit-content; }
+    .card-actions { display:flex; gap:4px; }
+    .icon-btn { background:none; border:none; font-size:15px; padding:4px 5px; border-radius:6px; transition:background .15s; }
+    .icon-btn:hover { background:#f0f4ff; }
+    .card-info { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:6px; align-items:center; }
+    .phone-link { color:#4f7cff; font-size:14px; font-weight:600; text-decoration:none; }
+    .info-chip { font-size:12px; color:#555; background:#f5f7ff; padding:2px 8px; border-radius:7px; }
+    .desc { font-size:13px; color:#444; line-height:1.6; background:rgba(255,255,255,.6); border-radius:10px; padding:8px 12px; margin-bottom:10px; }
+    .card-bottom { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+
+    .status-btn { padding:5px 12px; border-radius:14px; border:2px solid #f5a623; color:#f5a623; background:#fff8ec; font-size:12px; font-weight:600; transition:all .15s; }
+    .status-btn.contacted { border-color:#4caf7d; color:#4caf7d; background:#edf9f3; }
+
+    .assigned-badge { display:flex; align-items:center; gap:5px; background:#edf9f3; color:#2d7a56; font-weight:700; font-size:12px; padding:4px 10px; border-radius:14px; border:2px solid #4caf7d; }
+    .unassign-btn { background:none; border:none; color:#bbb; font-size:11px; }
+    .claim-btn { padding:5px 12px; border-radius:14px; border:2px dashed #4f7cff; color:#4f7cff; background:white; font-size:12px; font-weight:600; transition:all .15s; }
+    .claim-row { display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
+    .claim-select { border:2px solid #e0e6f7; border-radius:8px; padding:5px 8px; font-size:13px; color:#222; background:#fafbff; }
+    .claim-confirm { background:#4caf7d; color:white; border:none; border-radius:8px; padding:5px 12px; font-weight:700; font-size:13px; }
+    .claim-cancel { background:#eee; color:#555; border:none; border-radius:8px; padding:5px 8px; font-size:13px; }
+    .outcome-row { display:flex; gap:8px; flex-wrap:wrap; margin-top:6px; width:100%; }
+    .appoint-btn { padding:5px 12px; border-radius:14px; border:2px solid #4caf7d; color:#4caf7d; background:#edf9f3; font-size:12px; font-weight:700; transition:all .15s; }
+    .appoint-btn:hover { background:#4caf7d; color:white; }
+    .failed-btn { padding:5px 12px; border-radius:14px; border:2px solid #e05c5c; color:#e05c5c; background:#fff0f0; font-size:12px; font-weight:700; transition:all .15s; }
+    .failed-btn:hover { background:#e05c5c; color:white; }
+    .handled-badge { background:#edf9f3; color:#2d7a56; font-weight:700; font-size:13px; padding:5px 14px; border-radius:14px; border:2px solid #4caf7d; }
+
+    /* ── empty ── */
+    .empty { text-align:center; padding:50px 20px; color:#aaa; font-size:15px; font-weight:500; }
+    .empty-icon { font-size:44px; margin-bottom:12px; }
+
+    /* ── overlay/modal ── */
+    .overlay { position:fixed; inset:0; background:rgba(10,20,60,.45); display:flex; align-items:center; justify-content:center; z-index:200; padding:16px; }
+    .modal { background:white; border-radius:20px; width:100%; max-width:540px; max-height:90vh; overflow-y:auto; box-shadow:0 20px 60px rgba(0,0,0,.25); }
+    .modal-header { display:flex; justify-content:space-between; align-items:center; padding:18px 22px 14px; border-bottom:1px solid #eef; }
+    .modal-title { font-size:17px; font-weight:800; color:#1a2f6b; }
+    .close-btn { background:#f0f4ff; border:none; border-radius:8px; width:30px; height:30px; font-size:14px; color:#666; }
+    .form-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; padding:14px 22px 0; }
+    .field-group { display:flex; flex-direction:column; gap:4px; }
+    .field-label { font-size:13px; font-weight:600; color:#444; }
+    .field-input { border:2px solid #e0e6f7; border-radius:10px; padding:8px 11px; font-size:14px; color:#222; outline:none; background:#fafbff; width:100%; }
+    .field-input:focus { border-color:#4f7cff; }
+    textarea.field-input { min-height:75px; resize:vertical; }
+    .opt-row { display:flex; gap:8px; }
+    .opt-btn { flex:1; padding:9px 10px; border-radius:10px; border:2px solid #dde3f4; background:white; color:#555; font-size:13px; font-weight:600; transition:all .15s; text-align:center; }
+    .opt-btn:hover { border-color:#4f7cff; color:#4f7cff; }
+    .opt-btn.selected { background:#4f7cff; color:white; border-color:#4f7cff; }
+    .toggle-row { display:flex; align-items:center; gap:10px; }
+    .toggle { width:46px; height:24px; border-radius:12px; cursor:pointer; position:relative; transition:background .2s; flex-shrink:0; border:none; }
+    .toggle-knob { position:absolute; top:3px; right:3px; width:18px; height:18px; border-radius:50%; background:white; box-shadow:0 1px 4px rgba(0,0,0,.2); transition:transform .2s; }
+    .modal-actions { display:flex; justify-content:flex-end; gap:10px; padding:14px 22px; border-top:1px solid #eee; margin-top:14px; }
+    .btn-cancel { background:#f0f4ff; border:none; border-radius:10px; padding:9px 20px; color:#555; font-weight:600; font-size:14px; }
+    .btn-save { background:#4f7cff; border:none; border-radius:10px; padding:9px 22px; color:white; font-weight:700; font-size:14px; transition:all .15s; }
+    .btn-save:hover { filter:brightness(1.1); transform:translateY(-1px); }
+    .btn-save.purple { background:#7c3aed; }
+    .ai-hint { background:#f3eeff; border:1.5px solid #d4b8ff; border-radius:10px; padding:10px 14px; font-size:13px; color:#5a2d9a; font-weight:500; line-height:1.6; margin-bottom:10px; }
+    .ai-error { color:#e05c5c; font-size:13px; margin-top:6px; font-weight:600; }
+
+    /* ── setup screen ── */
+    .setup { max-width:500px; margin:60px auto; padding:0 20px; }
+    .setup-card { background:white; border-radius:20px; padding:32px; box-shadow:0 8px 40px rgba(0,0,0,.1); }
+    .setup-title { font-size:22px; font-weight:800; color:#1a2f6b; margin-bottom:8px; }
+    .setup-sub { font-size:14px; color:#888; margin-bottom:24px; line-height:1.6; }
+    .setup-label { font-size:13px; font-weight:600; color:#444; display:block; margin-bottom:6px; }
+    .setup-input { width:100%; border:2px solid #e0e6f7; border-radius:10px; padding:10px 14px; font-size:14px; margin-bottom:16px; outline:none; }
+    .setup-input:focus { border-color:#4f7cff; }
+    .setup-btn { width:100%; background:#4f7cff; color:white; border:none; border-radius:12px; padding:13px; font-size:16px; font-weight:700; }
+    .setup-link { font-size:12px; color:#4f7cff; text-decoration:none; }
+
+    @media(max-width:500px) {
+      .stats { grid-template-columns:repeat(2,1fr); }
+      .form-grid { grid-template-columns:1fr; }
+    }
+  </style>
+</head>
+<body>
+
+<div id="app"></div>
+
+<script>
+// ══════════════════════════════════════════════
+// FIREBASE CONFIG — הכנס כאן את הנתונים שלך
+// ══════════════════════════════════════════════
+const FIREBASE_CONFIG = {
+  apiKey:            "AIzaSyDokmBZwgoSioL-BsEHIY92f8LMeNzEClA",
+  authDomain:        "hbphysio-1de21.firebaseapp.com",
+  databaseURL:       "https://hbphysio-1de21-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId:         "hbphysio-1de21",
+  storageBucket:     "hbphysio-1de21.firebasestorage.app",
+  messagingSenderId: "501834002168"
+  appId:             "1:501834002168:web:f3a232ffe387017f1d150d"
+};
+// ══════════════════════════════════════════════
+
+const OWNER_EMAIL = "hb@hbphysio.com";
+const THERAPISTS  = ["אמיר","רקפת","נעה","אור","ג׳ורג׳","אילנה","אופיר"];
+
+let db = null;
+let isFirebaseReady = false;
+
+function initFirebase() {
+  try {
+    if (FIREBASE_CONFIG.apiKey === "PASTE_YOUR_apiKey_HERE") return false;
+    firebase.initializeApp(FIREBASE_CONFIG);
+    db = firebase.database();
+    isFirebaseReady = true;
+    return true;
+  } catch(e) { console.warn("Firebase init failed", e); return false; }
+}
+
+// ── utils ──────────────────────────────────────
+function fmtDate(d) {
+  if (!d) return "";
+  const [y,m,day] = d.split("-");
+  return `${day}/${m}/${y}`;
+}
+function fmtTime() { return new Date().toTimeString().slice(0,5); }
+function todayStr() { return new Date().toISOString().split("T")[0]; }
+function nowTimeStr() { return new Date().toTimeString().slice(0,5); }
+function nowLocale() { return new Date().toLocaleString("he-IL",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}); }
+
+function getAgeStyle(r) {
+  if (!r.date||!r.time) return {color:"#4caf7d",bg:"#edf9f3",label:"חדשה",icon:"🟢"};
+  const h = (Date.now() - new Date(`${r.date}T${r.time}`).getTime()) / 3600000;
+  if (h>=8) return {color:"#e05c5c",bg:"#fff0f0",label:`${Math.floor(h)} שע׳`,icon:"🔴"};
+  if (h>=5) return {color:"#e8a020",bg:"#fffbec",label:`${Math.floor(h)} שע׳`,icon:"🟡"};
+  return {color:"#4caf7d",bg:"#edf9f3",label:h<1?"חדשה":`${Math.floor(h)} שע׳`,icon:"🟢"};
+}
+
+function sendEmail(subject, body) {
+  window.open(`mailto:${OWNER_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`, "_blank");
+}
+function emailFor(type, r, therapist) {
+  const det = [
+    `מטפל: ${therapist||"—"}`,
+    `טלפון מטופל: ${r?.phone||"—"}`,
+    `כתובת: ${r?.address||"—"}`,
+    `תיאור: ${r?.description||"—"}`,
+    `תאריך פנייה: ${fmtDate(r?.date)} ${r?.time||""}`,
+    `שעת אירוע: ${nowLocale()}`,
+  ].join("\n");
+  const ev = {
+    new:     {s:`🆕 פנייה חדשה התקבלה`,            b:`שלום,\n\nפנייה חדשה נפתחה במערכת.\n\n${det}`},
+    claim:   {s:`👤 ${therapist} לקח/ה אחריות`,    b:`שלום,\n\n${therapist} לקח/ה אחריות על פנייה.\n\n${det}`},
+    contact: {s:`📞 ${therapist} יצר/ה קשר`,       b:`שלום,\n\n${therapist} יצר/ה קשר עם המטופל — טרם נקבע תור.\n\n${det}`},
+    appoint: {s:`✅ ${therapist} קבע/ה תור`,        b:`שלום,\n\n${therapist} קבע/ה תור בהצלחה.\n\n${det}`},
+    failed:  {s:`⚠️ פנייה חזרה למאגר`,             b:`שלום,\n\n${therapist||"מטפל"} לא הצליח/ה לקבוע תור — הפנייה חזרה למאגר.\n\n${det}`},
+  };
+  const e = ev[type]; if(e) sendEmail(e.s, e.b);
+}
+
+function playNotifSound() {
+  try {
+    const ctx = new (window.AudioContext||window.webkitAudioContext)();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.connect(gain); gain.connect(ctx.destination);
+    osc.frequency.setValueAtTime(880, ctx.currentTime);
+    osc.frequency.setValueAtTime(660, ctx.currentTime + 0.1);
+    gain.gain.setValueAtTime(0.3, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.4);
+    osc.start(); osc.stop(ctx.currentTime + 0.4);
+  } catch(e){}
+}
+
+// ── state ──────────────────────────────────────
+let state = {
+  referrals: {},      // key → referral object (Firebase format)
+  notifications: JSON.parse(localStorage.getItem("physio_notifs")||"[]"),
+  tab: "active",
+  filter: "all",
+  claimingId: null,
+  claimSelected: "",
+  showForm: false,
+  showPaste: false,
+  editId: null,
+  pasteText: "",
+  pasteError: "",
+  isLive: false,
+  form: {
+    date: todayStr(), time: nowTimeStr(),
+    patientContacted: false, description: "", address: "",
+    phone: "", callbackWindow: "", assignedTo: "", status: "open",
+  },
+};
+
+function resetForm() {
+  state.form = { date:todayStr(), time:nowTimeStr(), patientContacted:false, description:"", address:"", phone:"", callbackWindow:"", assignedTo:"", status:"open" };
+}
+
+function saveNotifs() {
+  localStorage.setItem("physio_notifs", JSON.stringify(state.notifications));
+}
+function addNotif(msg) {
+  state.notifications = [{id:Date.now(), msg, ts:new Date().toLocaleTimeString("he-IL",{hour:"2-digit",minute:"2-digit"})}, ...state.notifications].slice(0,20);
+  saveNotifs();
+}
+
+// ── Firebase CRUD ──────────────────────────────
+function fbSet(ref, val) { if(db) db.ref(ref).set(val); }
+function fbPush(val) { if(db) { const k=db.ref("referrals").push().key; db.ref(`referrals/${k}`).set({...val,id:k}); return k; } return Date.now().toString(); }
+function fbUpdate(id, patch) { if(db) db.ref(`referrals/${id}`).update(patch); }
+function fbDelete(id) { if(db) db.ref(`referrals/${id}`).remove(); }
+
+// ── actions ────────────────────────────────────
+function submitForm() {
+  const f = state.form;
+  if (!f.phone && !f.description) return;
+  if (state.editId) {
+    fbUpdate(state.editId, {...f, id:state.editId});
+    state.editId = null;
+  } else {
+    const newRef = {
+      date:f.date, time:f.time, patientContacted:f.patientContacted,
+      description:f.description, address:f.address, phone:f.phone,
+      callbackWindow:f.callbackWindow, assignedTo:f.assignedTo, status:"open",
+      createdAt: Date.now(),
+    };
+    const key = fbPush(newRef);
+    emailFor("new", newRef, "");
+    addNotif("🆕 פנייה חדשה נוצרה");
+    playNotifSound();
+    if (!isFirebaseReady) {
+      // fallback local
+      state.referrals[key] = {...newRef, id:key};
+    }
+  }
+  state.showForm = false;
+  resetForm();
+  render();
+}
+
+function deleteRef(id) { fbDelete(id); delete state.referrals[id]; render(); }
+
+function toggleContacted(id) {
+  const r = state.referrals[id]; if(!r) return;
+  const nc = !r.patientContacted;
+  fbUpdate(id, {patientContacted:nc});
+  state.referrals[id] = {...r, patientContacted:nc};
+  if (nc && r.assignedTo) {
+    addNotif(`📞 ${r.assignedTo} יצר/ה קשר עם המטופל`);
+    emailFor("contact", r, r.assignedTo);
+  }
+  render();
+}
+
+function claimRef(id) {
+  const name = state.claimSelected; if(!name) return;
+  const r = state.referrals[id]; if(!r) return;
+  fbUpdate(id, {assignedTo:name});
+  state.referrals[id] = {...r, assignedTo:name};
+  addNotif(`👤 ${name} לקח/ה אחריות על פנייה`);
+  emailFor("claim", r, name);
+  state.claimingId = null; state.claimSelected = "";
+  render();
+}
+
+function appointed(id) {
+  const r = state.referrals[id]; if(!r) return;
+  fbUpdate(id, {status:"appointed", appointedAt:Date.now()});
+  state.referrals[id] = {...r, status:"appointed"};
+  addNotif(`✅ ${r.assignedTo||"מטפל"} קבע/ה תור`);
+  emailFor("appoint", r, r.assignedTo);
+  render();
+}
+
+function failedContact(id) {
+  const r = state.referrals[id]; if(!r) return;
+  const who = r.assignedTo;
+  fbUpdate(id, {status:"failed_contact", assignedTo:""});
+  state.referrals[id] = {...r, status:"failed_contact", assignedTo:""};
+  addNotif(`⚠️ פנייה חזרה למאגר — לא הצליחו לקבוע`);
+  emailFor("failed", r, who);
+  render();
+}
+
+function parsePaste() {
+  const text = state.pasteText.trim();
+  if (!text) return;
+  state.pasteError = "";
+  try {
+    const phoneMatch = text.match(/0(?:5[0-9]|[2-4679])[\-\s]?\d{3}[\-\s]?\d{4}/);
+    const phone = phoneMatch ? phoneMatch[0].replace(/\s/g,"") : "";
+    const cbMatch = text.match(/(\d{1,2}:\d{2})\s*(?:עד|ל-?|-)\s*(\d{1,2}:\d{2})/);
+    const callbackWindow = cbMatch ? `${cbMatch[1]}–${cbMatch[2]}` : "";
+    const addrMatch = text.match(/(?:רחוב|ברחוב|כתובת)[^\n,]{3,50}/);
+    const address = addrMatch ? addrMatch[0].replace(/^(רחוב|ברחוב|כתובת)\s*/,"").trim() : "";
+    const lines = text.split("\n").map(l=>l.trim()).filter(l=>l.length>4);
+    const skip = /טלפון|ליצירת קשר|מספר|שלום|תודה|בברכה|יש לבחור|אזור שירות/;
+    const description = lines.filter(l=>!skip.test(l)).join(" ").substring(0,300).trim();
+    state.form = {...state.form, phone, address, description, callbackWindow};
+    state.showPaste = false; state.pasteText = "";
+    state.editId = null; state.showForm = true;
+  } catch(e) { state.pasteError = "שגיאה בניתוח, נסה שוב"; }
+  render();
+}
+
+// ── render ─────────────────────────────────────
+function el(tag, props={}, ...children) {
+  const e = document.createElement(tag);
+  for (const [k,v] of Object.entries(props)) {
+    if (k === "class") e.className = v;
+    else if (k === "style" && typeof v==="object") Object.assign(e.style, v);
+    else if (k.startsWith("on")) e.addEventListener(k.slice(2).toLowerCase(), v);
+    else e.setAttribute(k, v);
+  }
+  for (const c of children.flat()) {
+    if (c == null || c === false) continue;
+    e.appendChild(typeof c === "string" ? document.createTextNode(c) : c);
+  }
+  return e;
+}
+function div(cls, ...children) { return el("div",{class:cls},...children); }
+function btn(cls, text, onClick) { return el("button",{class:cls, onClick},...[text]); }
+
+function render() {
+  const app = document.getElementById("app");
+  app.innerHTML = "";
+
+  // check if firebase configured
+  if (!isFirebaseReady && FIREBASE_CONFIG.apiKey === "PASTE_YOUR_apiKey_HERE") {
+    app.appendChild(renderSetup());
+    return;
+  }
+
+  const allRefs = Object.values(state.referrals).sort((a,b)=>(b.createdAt||b.id)-(a.createdAt||a.id));
+  const active  = allRefs.filter(r=>r.status!=="appointed");
+  const handled = allRefs.filter(r=>r.status==="appointed");
+  const displayed = (state.tab==="active"?active:handled).filter(r=>{
+    if(state.filter==="uncontacted") return !r.patientContacted;
+    if(state.filter==="unassigned") return !r.assignedTo;
+    if(state.filter==="failed") return r.status==="failed_contact";
+    return true;
+  });
+
+  // header
+  const hdr = el("header",{class:"header"});
+  const hi = div("header-inner");
+  const logoWrap = div("");
+  logoWrap.appendChild(el("div",{class:"logo"},"🏠 פיזיותרפיה ביתית — HB"));
+  logoWrap.appendChild(el("div",{class:"tagline"},"ניהול פניות יומי"));
+  const hbtns = div("header-btns");
+  hbtns.appendChild(btn("btn-paste","📋 הדבק הודעה", ()=>{ state.showPaste=true; render(); }));
+  hbtns.appendChild(btn("btn-add","+ פנייה חדשה", ()=>{ resetForm(); state.editId=null; state.showForm=true; render(); }));
+  hi.appendChild(logoWrap); hi.appendChild(hbtns);
+  hdr.appendChild(hi);
+  app.appendChild(hdr);
+
+  const main = div("main");
+
+  // sync bar
+  const syncBar = div("sync-bar");
+  const dot = el("span",{class:`sync-dot${state.isLive?" live":""}`});
+  syncBar.appendChild(dot);
+  syncBar.appendChild(document.createTextNode(state.isLive ? "מחובר בזמן אמת" : "מצב לא מקוון"));
+  main.appendChild(syncBar);
+
+  // notifications
+  if (state.notifications.length>0) {
+    const nb = div("notif-bar");
+    for (const n of state.notifications.slice(0,3)) {
+      const ni = div("notif-item");
+      const nm = el("span",{class:"notif-msg"},n.msg);
+      const nt = el("span",{class:"notif-time"},n.ts);
+      const nx = btn("notif-x","✕", ()=>{ state.notifications=state.notifications.filter(x=>x.id!==n.id); saveNotifs(); render(); });
+      ni.append(nm,nt,nx); nb.appendChild(ni);
+    }
+    main.appendChild(nb);
+  }
+
+  // stats
+  const stats = div("stats");
+  for (const s of [
+    {label:"סה״כ",val:allRefs.length,color:"#4f7cff"},
+    {label:"טרם שוחח",val:active.filter(r=>!r.patientContacted).length,color:"#f5a623"},
+    {label:"לא הצליחו",val:active.filter(r=>r.status==="failed_contact").length,color:"#e05c5c"},
+    {label:"נקבעו ✅",val:handled.length,color:"#4caf7d"},
+  ]) {
+    const sc = div("stat-card");
+    sc.style.borderColor = s.color;
+    const sn = el("div",{class:"stat-num"},String(s.val));
+    sn.style.color = s.color;
+    sc.append(sn, el("div",{class:"stat-label"},s.label));
+    stats.appendChild(sc);
+  }
+  main.appendChild(stats);
+
+  // tabs
+  const tabRow = div("tab-row");
+  for (const [key,label,count] of [["active","פניות פעילות",active.length],["handled","טופלו ✅",handled.length]]) {
+    const tb = btn(`tab-btn${state.tab===key?" active":""}`, "", ()=>{ state.tab=key; state.filter="all"; render(); });
+    tb.appendChild(document.createTextNode(label+" "));
+    if (count>0) { const badge=el("span",{class:"tab-badge"},String(count)); tb.appendChild(badge); }
+    tabRow.appendChild(tb);
+  }
+  main.appendChild(tabRow);
+
+  // filters (active tab only)
+  if (state.tab==="active") {
+    const fil = div("filters");
+    for (const [k,l] of [["all","הכל"],["uncontacted","טרם שוחח"],["unassigned","ללא מטפל"],["failed","⚠️ לא הצליחו"]]) {
+      fil.appendChild(btn(`filter-btn${state.filter===k?" active":""}`, l, ()=>{ state.filter=k; render(); }));
+    }
+    main.appendChild(fil);
+  }
+
+  // cards list
+  const list = div("list");
+  if (displayed.length===0) {
+    const emp = div("empty");
+    emp.appendChild(el("div",{class:"empty-icon"},state.tab==="handled"?"🎉":"📋"));
+    emp.appendChild(document.createTextNode(state.tab==="handled"?"אין פניות שטופלו עדיין":"אין פניות להצגה"));
+    list.appendChild(emp);
+  }
+
+  for (const r of displayed) {
+    const age = getAgeStyle(r);
+    const isFailed  = r.status==="failed_contact";
+    const isHandled = r.status==="appointed";
+    const borderC = isFailed?"#e05c5c":isHandled?"#4caf7d":age.color;
+    const bgC     = isFailed?"#fff0f0":isHandled?"#edf9f3":age.bg;
+
+    const card = div("card");
+    card.style.borderRightColor = borderC;
+    card.style.background = bgC;
+
+    if (isFailed) {
+      card.appendChild(div("failed-banner","⚠️ לא הצליחו לקבוע — נדרש מטפל אחר ליצירת קשר"));
+    }
+
+    // top
+    const ct = div("card-top");
+    const cm = div("card-meta");
+    cm.appendChild(el("span",{class:"card-date"},`📅 ${fmtDate(r.date)}  ⏰ ${r.time}`));
+    if (!isHandled) {
+      const ab = el("span",{class:"age-badge"},`${age.icon} ${age.label==="חדשה"?"חדשה":"לפני "+age.label}`);
+      ab.style.color=age.color; ab.style.borderColor=age.color; cm.appendChild(ab);
+    }
+    if (r.callbackWindow) {
+      cm.appendChild(el("span",{class:"cb-badge"}, `${r.callbackWindow==="עד הערב"?"🌆":"🌅"} ${r.callbackWindow}`));
+    }
+    const ca = div("card-actions");
+    if (!isHandled) ca.appendChild(btn("icon-btn","✏️",()=>{ state.form={...r}; state.editId=r.id; state.showForm=true; render(); }));
+    ca.appendChild(btn("icon-btn","🗑️",()=>{ if(confirm("למחוק פנייה זו?")) deleteRef(r.id); }));
+    ct.append(cm,ca); card.appendChild(ct);
+
+    // info
+    const ci = div("card-info");
+    if (r.phone) {
+      const a = el("a",{class:"phone-link",href:`tel:${r.phone}`},`📞 ${r.phone}`); ci.appendChild(a);
+    }
+    if (r.address) ci.appendChild(el("span",{class:"info-chip"},`📍 ${r.address}`));
+    card.appendChild(ci);
+    if (r.description) card.appendChild(el("div",{class:"desc"},r.description));
+
+    // bottom
+    const cb = div("card-bottom");
+
+    if (!isHandled) {
+      const sb = btn(`status-btn${r.patientContacted?" contacted":""}`,
+        r.patientContacted?"✅ שוחח":"⏳ טרם שוחח",
+        ()=>toggleContacted(r.id));
+      cb.appendChild(sb);
+    }
+
+    // assignment
+    if (!isHandled) {
+      if (r.assignedTo) {
+        const ab = div("assigned-badge");
+        ab.appendChild(document.createTextNode(`👤 ${r.assignedTo} `));
+        ab.appendChild(btn("unassign-btn","✕",()=>{ fbUpdate(r.id,{assignedTo:""}); state.referrals[r.id]={...r,assignedTo:""}; render(); }));
+        cb.appendChild(ab);
+      } else if (state.claimingId===r.id) {
+        const cr = div("claim-row");
+        const sel = el("select",{class:"claim-select"});
+        el("option",{value:""},"— בחר את שמך —"); sel.appendChild(el("option",{value:""},"— בחר את שמך —"));
+        for (const t of THERAPISTS) sel.appendChild(el("option",{value:t},t));
+        sel.value = state.claimSelected;
+        sel.addEventListener("change",e=>{ state.claimSelected=e.target.value; });
+        const cc = btn("claim-confirm","✓ לקחתי",()=>claimRef(r.id));
+        const cx = btn("claim-cancel","✕",()=>{ state.claimingId=null; state.claimSelected=""; render(); });
+        cr.append(sel,cc,cx); cb.appendChild(cr);
+      } else {
+        cb.appendChild(btn("claim-btn","+ לקח אחריות",()=>{ state.claimingId=r.id; state.claimSelected=""; render(); }));
+      }
+    }
+
+    // outcome buttons
+    if (r.assignedTo && !isHandled) {
+      const or = div("outcome-row");
+      or.appendChild(btn("appoint-btn","📅 נקבע תור",()=>appointed(r.id)));
+      or.appendChild(btn("failed-btn","❌ לא הצלחתי לקבוע",()=>failedContact(r.id)));
+      cb.appendChild(or);
+    }
+
+    if (isHandled) cb.appendChild(el("span",{class:"handled-badge"},`✅ תור נקבע — ${r.assignedTo||""}`));
+
+    card.appendChild(cb);
+    list.appendChild(card);
+  }
+  main.appendChild(list);
+  app.appendChild(main);
+
+  // modals
+  if (state.showPaste) app.appendChild(renderPasteModal());
+  if (state.showForm)  app.appendChild(renderFormModal());
+
+  // update clock every minute
+  setTimeout(()=>{ if(!state.showForm&&!state.showPaste) render(); }, 60000);
+}
+
+function renderPasteModal() {
+  const ov = el("div",{class:"overlay", onClick:(e)=>{ if(e.target===ov){state.showPaste=false;render();} }});
+  const mod = div("modal");
+  const mh = div("modal-header");
+  mh.appendChild(el("span",{class:"modal-title"},"📋 הדבק הודעה מוואטסאפ / מייל"));
+  mh.appendChild(btn("close-btn","✕",()=>{ state.showPaste=false; render(); }));
+  mod.appendChild(mh);
+  const body = el("div",{style:{padding:"14px 22px 22px"}});
+  body.appendChild(el("div",{class:"ai-hint"},"✨ הדבק את ההודעה — המערכת תחלץ טלפון, כתובת ותיאור אוטומטית."));
+  const ta = el("textarea",{class:"field-input",placeholder:"הדבק כאן את ההודעה..."});
+  ta.style.minHeight="140px"; ta.style.width="100%"; ta.style.marginTop="8px";
+  ta.value = state.pasteText;
+  ta.addEventListener("input",e=>state.pasteText=e.target.value);
+  body.appendChild(ta);
+  if (state.pasteError) body.appendChild(el("div",{class:"ai-error"},state.pasteError));
+  const acts = div("modal-actions");
+  acts.appendChild(btn("btn-cancel","ביטול",()=>{ state.showPaste=false; render(); }));
+  acts.appendChild(btn("btn-save purple","✨ נתח ומלא",parsePaste));
+  body.appendChild(acts);
+  mod.appendChild(body);
+  ov.appendChild(mod);
+  return ov;
+}
+
+function renderFormModal() {
+  const f = state.form;
+  const ov = el("div",{class:"overlay", onClick:(e)=>{ if(e.target===ov){state.showForm=false;render();} }});
+  const mod = div("modal");
+  const mh = div("modal-header");
+  mh.appendChild(el("span",{class:"modal-title"},state.editId?"עריכת פנייה":"פנייה חדשה"));
+  mh.appendChild(btn("close-btn","✕",()=>{ state.showForm=false; render(); }));
+  mod.appendChild(mh);
+
+  const grid = div("form-grid");
+  function field(label, inputEl, fullWidth) {
+    const fg = div("field-group");
+    if (fullWidth) fg.style.gridColumn="1 / -1";
+    fg.appendChild(el("label",{class:"field-label"},label));
+    fg.appendChild(inputEl);
+    return fg;
+  }
+  function inp(type,placeholder,val,onChange) {
+    const i = el("input",{class:"field-input",type,placeholder});
+    i.value=val; i.addEventListener("input",e=>onChange(e.target.value)); return i;
+  }
+
+  grid.appendChild(field("תאריך פנייה", inp("date","",f.date,v=>f.date=v)));
+  grid.appendChild(field("שעת פנייה",   inp("time","",f.time,v=>f.time=v)));
+  grid.appendChild(field("טלפון הפונה", inp("tel","050-0000000",f.phone,v=>f.phone=v)));
+  grid.appendChild(field("כתובת",       inp("text","רחוב, עיר",f.address,v=>f.address=v)));
+
+  const ta = el("textarea",{class:"field-input",placeholder:"פרט את הבעיה, הצורך, ומידע רלוונטי..."});
+  ta.value=f.description; ta.addEventListener("input",e=>f.description=e.target.value);
+  grid.appendChild(field("תיאור הפנייה", ta, true));
+
+  // callback options
+  const cbFg = div("field-group"); cbFg.style.gridColumn="1 / -1";
+  cbFg.appendChild(el("label",{class:"field-label"},"מתי לחזור למטופל?"));
+  const optRow = div("opt-row");
+  for (const opt of ["עד הערב","עד מחר במהלך היום"]) {
+    const ob = btn(`opt-btn${f.callbackWindow===opt?" selected":""}`,
+      (opt==="עד הערב"?"🌆 עד הערב":"🌅 עד מחר במהלך היום"),
+      ()=>{ f.callbackWindow=(f.callbackWindow===opt?"":opt); renderFormModal(); render(); });
+    optRow.appendChild(ob);
+  }
+  cbFg.appendChild(optRow); grid.appendChild(cbFg);
+
+  // therapist
+  const sel = el("select",{class:"field-input"});
+  sel.appendChild(el("option",{value:""},"— לא הוקצה —"));
+  for (const t of THERAPISTS) { const o=el("option",{value:t},t); if(f.assignedTo===t) o.selected=true; sel.appendChild(o); }
+  sel.addEventListener("change",e=>f.assignedTo=e.target.value);
+  grid.appendChild(field("מטפל שלקח אחריות", sel));
+
+  // toggle
+  const tgFg = div("field-group");
+  tgFg.appendChild(el("label",{class:"field-label"},"שוחח עם המטופל?"));
+  const tgRow = div("toggle-row");
+  const tg = el("button",{class:"toggle"});
+  tg.style.background = f.patientContacted?"#4caf7d":"#ccc";
+  const knob = el("span",{class:"toggle-knob"});
+  knob.style.transform = f.patientContacted?"translateX(0)":"translateX(22px)";
+  tg.appendChild(knob);
+  tg.addEventListener("click",()=>{ f.patientContacted=!f.patientContacted; tg.style.background=f.patientContacted?"#4caf7d":"#ccc"; knob.style.transform=f.patientContacted?"translateX(0)":"translateX(22px)"; });
+  const tgLabel = el("span",{style:{fontWeight:600, color:f.patientContacted?"#4caf7d":"#999"}}, f.patientContacted?"כן":"לא");
+  tg.addEventListener("click",()=>{ tgLabel.textContent=f.patientContacted?"כן":"לא"; tgLabel.style.color=f.patientContacted?"#4caf7d":"#999"; });
+  tgRow.append(tg,tgLabel); tgFg.appendChild(tgRow); grid.appendChild(tgFg);
+
+  mod.appendChild(grid);
+  const acts = div("modal-actions");
+  acts.appendChild(btn("btn-cancel","ביטול",()=>{ state.showForm=false; render(); }));
+  acts.appendChild(btn("btn-save",state.editId?"שמור שינויים":"הוסף פנייה",submitForm));
+  mod.appendChild(acts);
+  ov.appendChild(mod);
+  return ov;
+}
+
+function renderSetup() {
+  const wrap = div("setup");
+  const card = div("setup-card");
+  card.appendChild(el("div",{class:"setup-title"},"⚙️ הגדרת Firebase"));
+  card.appendChild(el("div",{class:"setup-sub"},
+    "כדי שכל המטפלים יראו את אותן הפניות בזמן אמת, יש לחבר Firebase.\n\n" +
+    "1. פתח חשבון בחינם ב-console.firebase.google.com\n" +
+    "2. צור פרויקט חדש\n" +
+    "3. לחץ על 'Add app' > Web\n" +
+    "4. העתק את ה-config והכנס בקובץ index.html\n\n" +
+    "אחרי שסיימת, העלה את התיקייה ל-Vercel (vercel.com) בחינם."
+  ));
+  const link = el("a",{class:"setup-link",href:"https://console.firebase.google.com",target:"_blank"},"פתח Firebase Console ←");
+  card.appendChild(link);
+  wrap.appendChild(card);
+  return wrap;
+}
+
+// ── Firebase listener ──────────────────────────
+function startFirebaseListener() {
+  if (!db) return;
+  db.ref("referrals").on("value", snap => {
+    const prev = Object.keys(state.referrals).length;
+    state.referrals = snap.val() || {};
+    const curr = Object.keys(state.referrals).length;
+    state.isLive = true;
+    // play sound + notif if new referral appeared
+    if (curr > prev && prev > 0) {
+      playNotifSound();
+      addNotif("🆕 פנייה חדשה נכנסה למערכת");
+    }
+    render();
+  });
+}
+
+// ── PWA service worker ─────────────────────────
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("sw.js").catch(()=>{});
+}
+
+// ── boot ───────────────────────────────────────
+initFirebase();
+startFirebaseListener();
+render();
+</script>
+</body>
+</html>
